@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 
 BASE = "https://kiwi-api.nuvia.com.tr"
+OLD_BASE = "https://kiwi.cosa.com.tr"
 try:
     import certifi
 
@@ -24,14 +25,14 @@ IOS_UA = "Cosa/1 CFNetwork/3860.200.71 Darwin/25.1.0"
 HONEST_UA = "HomeAssistant-Cosa/1.0.7"
 
 
-def post(path, payload, ua=IOS_UA, token=None):
+def post(path, payload, ua=IOS_UA, token=None, base=BASE):
     headers = {"Content-Type": "application/json", "provider": "cosa", "Accept": "*/*"}
     if ua is not None:
         headers["User-Agent"] = ua
     if token:
         headers["authtoken"] = token
     req = urllib.request.Request(
-        BASE + path, data=json.dumps(payload).encode(), headers=headers, method="POST"
+        base + path, data=json.dumps(payload).encode(), headers=headers, method="POST"
     )
     try:
         with urllib.request.urlopen(req, timeout=15, context=SSL_CTX) as r:
@@ -71,6 +72,11 @@ def main():
         sys.exit(__doc__)
     email = sys.argv[1]
     password = getpass.getpass("Cosa password: ")
+
+    print("\n== 0. Same credentials on old vs new host ==")
+    for label, base in [("old host kiwi.cosa.com.tr", OLD_BASE), ("new host kiwi-api.nuvia.com.tr", BASE)]:
+        status, data = post("/api/users/login", {"email": email, "password": password}, base=base)
+        show(label, status, data)
 
     print("\n== 1. User-Agent tests (login) ==")
     token = None
