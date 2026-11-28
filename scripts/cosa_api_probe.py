@@ -7,11 +7,19 @@ The password is asked interactively. Tokens and passwords are never printed.
 
 import getpass
 import json
+import ssl
 import sys
 import urllib.error
 import urllib.request
 
 BASE = "https://kiwi-api.nuvia.com.tr"
+try:
+    import certifi
+
+    SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    SSL_CTX = ssl.create_default_context()
+
 IOS_UA = "Cosa/1 CFNetwork/3860.200.71 Darwin/25.1.0"
 HONEST_UA = "HomeAssistant-Cosa/1.0.7"
 
@@ -26,10 +34,18 @@ def post(path, payload, ua=IOS_UA, token=None):
         BASE + path, data=json.dumps(payload).encode(), headers=headers, method="POST"
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=15, context=SSL_CTX) as r:
             status, body = r.status, r.read()
     except urllib.error.HTTPError as e:
         status, body = e.code, e.read()
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, ssl.SSLCertVerificationError):
+            sys.exit(
+                "SSL certificate check failed: this Python has no CA bundle.\n"
+                "Fix: run 'open \"/Applications/Python 3.X/Install Certificates.command\"' "
+                "(X = your version) or 'pip3 install certifi', then retry."
+            )
+        return None, {"_exception": repr(e)}
     except Exception as e:  # noqa: BLE001
         return None, {"_exception": repr(e)}
     try:
